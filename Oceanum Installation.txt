@@ -1,0 +1,416 @@
+Oceanum Installation Troubleshooting Record
+===========================================
+
+Problem Summary
+---------------
+
+I tried to install the Python package:
+
+    oceanum
+
+inside my existing Anaconda environment, but the installation failed.
+
+The main error was:
+
+    ERROR: Failed building wheel for numcodecs
+
+and later:
+
+    Microsoft Visual C++ 14.0 or greater is required
+
+Because the Oceanum installation did not complete successfully, importing it caused:
+
+    ModuleNotFoundError: No module named 'oceanum'
+
+
+Why This Happened
+-----------------
+
+My current Anaconda base environment is using Python 3.14.
+
+The installation log showed this environment:
+
+    C:\Users\DevOps\anaconda3\Lib\site-packages
+
+Oceanum depends on several scientific and geospatial Python libraries.
+
+The important dependency chain was:
+
+    oceanum
+        ↓
+    zarr < 3
+        ↓
+    zarr 2.18.7
+        ↓
+    numcodecs 0.15.1
+
+Although a newer version of numcodecs has a Python 3.14 Windows wheel, Oceanum's dependency on Zarr 2.x causes pip to select the older:
+
+    numcodecs 0.15.1
+
+That older version does not have a suitable precompiled Windows wheel for Python 3.14.
+
+Because pip could not find a compatible wheel, it tried to compile numcodecs from source.
+
+That compilation required Microsoft Visual C++ Build Tools, which were not installed.
+
+The error therefore became:
+
+    Microsoft Visual C++ 14.0 or greater is required
+
+Installing Visual C++ Build Tools could possibly get past this specific compilation error, but that is not the preferred solution because Python 3.14 is still too new for some packages in this Oceanum scientific/geospatial dependency stack.
+
+The safer solution is to create a separate Conda environment using Python 3.12.
+
+
+Recommended Solution
+--------------------
+
+DO NOT uninstall Anaconda.
+
+DO NOT modify or remove the existing base environment.
+
+Instead, create a separate Python 3.12 environment specifically for Oceanum.
+
+
+Step 1 - Open Anaconda Prompt
+------------------------------
+
+Open:
+
+    Start Menu
+        → Anaconda Prompt
+
+
+Step 2 - Create a New Python 3.12 Environment
+---------------------------------------------
+
+Run:
+
+    conda create -n oceanum312 python=3.12 -y
+
+Explanation:
+
+    conda create
+        Creates a new isolated Conda environment.
+
+    -n oceanum312
+        Names the environment "oceanum312".
+
+    python=3.12
+        Installs Python 3.12 in this environment.
+
+    -y
+        Automatically confirms the installation prompts.
+
+
+Step 3 - Activate the Environment
+---------------------------------
+
+Run:
+
+    conda activate oceanum312
+
+After activation, the Anaconda Prompt should look similar to:
+
+    (oceanum312) C:\Users\DevOps>
+
+This confirms that commands are now being executed inside the Oceanum environment instead of the Anaconda base environment.
+
+
+Step 4 - Install Jupyter Kernel Support
+---------------------------------------
+
+Run:
+
+    pip install ipykernel
+
+Why:
+
+VS Code notebooks use Jupyter kernels.
+
+Installing ipykernel allows this Conda environment to appear as a selectable Python/Jupyter kernel inside VS Code.
+
+
+Step 5 - Install Oceanum
+------------------------
+
+Run:
+
+    pip install oceanum
+
+Because this environment uses Python 3.12, Oceanum's older scientific dependencies such as numcodecs should be able to use compatible precompiled Windows wheels instead of trying to compile from source.
+
+
+Step 6 - Register the Environment with Jupyter
+----------------------------------------------
+
+Run:
+
+    python -m ipykernel install --user --name oceanum312 --display-name "Python 3.12 (Oceanum)"
+
+Explanation:
+
+    --name oceanum312
+        Internal Jupyter kernel name.
+
+    --display-name "Python 3.12 (Oceanum)"
+        Name shown inside VS Code when selecting a notebook kernel.
+
+
+Step 7 - Select the Correct Kernel in VS Code
+---------------------------------------------
+
+Open the .ipynb notebook in VS Code.
+
+At the top-right of the notebook:
+
+    Click the current kernel
+        → Select Kernel
+        → Choose:
+
+    Python 3.12 (Oceanum)
+
+
+Step 8 - Verify the Python Environment
+--------------------------------------
+
+Run this inside a notebook cell:
+
+    import sys
+
+    print(sys.version)
+    print(sys.executable)
+
+Expected result should be similar to:
+
+    3.12.x
+    C:\Users\DevOps\anaconda3\envs\oceanum312\python.exe
+
+The important part is:
+
+    envs\oceanum312\python.exe
+
+This confirms that VS Code is using the correct environment.
+
+
+Step 9 - Test Oceanum
+---------------------
+
+Run:
+
+    import oceanum
+
+If required, check the installed version using:
+
+    print(oceanum.__version__)
+
+
+How the Final Setup Works
+-------------------------
+
+The computer can keep multiple Python environments at the same time.
+
+Example:
+
+    Anaconda
+    |
+    +-- base
+    |     |
+    |     +-- Python 3.14
+    |
+    +-- oceanum312
+          |
+          +-- Python 3.12
+          +-- oceanum
+          +-- zarr
+          +-- numcodecs
+          +-- geopandas
+          +-- xarray
+          +-- netCDF4
+          +-- rasterio
+          +-- other Oceanum dependencies
+
+
+Why Use a Separate Environment?
+-------------------------------
+
+A separate environment avoids breaking the Anaconda base environment.
+
+Different projects can require different Python and package versions.
+
+For example:
+
+    Project A
+        Python 3.14
+
+    Oceanum Project
+        Python 3.12
+
+    Older Project
+        Python 3.11
+
+All of these can exist on the same computer.
+
+This is one of the main benefits of Conda environments.
+
+
+Important Notes
+---------------
+
+1. I do NOT need to reinstall Anaconda.
+
+2. I do NOT need to install a standalone copy of Jupyter Notebook.
+
+3. I can use Oceanum directly inside VS Code notebooks.
+
+4. I do NOT need to manually start Jupyter Notebook before using .ipynb files in VS Code.
+
+5. VS Code manages the Jupyter kernel automatically.
+
+6. The important thing is selecting the correct kernel:
+
+       Python 3.12 (Oceanum)
+
+7. Installing Oceanum into the Python 3.14 Anaconda base environment caused the dependency/build issue.
+
+8. The recommended setup is therefore:
+
+       Anaconda base
+           → Keep as it is
+
+       oceanum312
+           → Python 3.12
+           → Oceanum-specific environment
+
+
+Useful Commands for Later
+-------------------------
+
+Activate the Oceanum environment:
+
+    conda activate oceanum312
+
+
+Deactivate the current environment:
+
+    conda deactivate
+
+
+See all Conda environments:
+
+    conda env list
+
+
+Check Python version:
+
+    python --version
+
+
+Check which Python executable is being used:
+
+    where python
+
+
+Check whether Oceanum is installed:
+
+    pip show oceanum
+
+
+See packages installed in the environment:
+
+    pip list
+
+
+Upgrade Oceanum later:
+
+    pip install --upgrade oceanum
+
+
+Open Python directly inside the environment:
+
+    python
+
+
+Exit Python:
+
+    exit()
+
+
+If Oceanum Is Not Found in VS Code
+----------------------------------
+
+First activate the environment:
+
+    conda activate oceanum312
+
+Then make sure ipykernel is installed:
+
+    pip install ipykernel
+
+Then register it again:
+
+    python -m ipykernel install --user --name oceanum312 --display-name "Python 3.12 (Oceanum)"
+
+Restart VS Code if required.
+
+Then select:
+
+    Python 3.12 (Oceanum)
+
+
+If Import Still Fails
+---------------------
+
+Inside the notebook run:
+
+    import sys
+    print(sys.executable)
+
+It should point to:
+
+    C:\Users\DevOps\anaconda3\envs\oceanum312\python.exe
+
+Then run:
+
+    %pip show oceanum
+
+If Oceanum is installed correctly, package information should appear.
+
+If it says:
+
+    WARNING: Package(s) not found: oceanum
+
+then install Oceanum from inside that notebook/kernel using:
+
+    %pip install oceanum
+
+After installation, restart the notebook kernel and run:
+
+    import oceanum
+
+
+Final Recommended Workflow
+--------------------------
+
+Whenever working on the Oceanum project:
+
+1. Open VS Code.
+
+2. Open the .ipynb notebook.
+
+3. Make sure the kernel shown at the top-right is:
+
+       Python 3.12 (Oceanum)
+
+4. Run notebook cells normally.
+
+There is no need to open Anaconda Navigator.
+
+There is no need to start "jupyter notebook" manually.
+
+VS Code handles the notebook kernel automatically.
+
+
+End of Record
+-------------
